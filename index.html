@@ -27,6 +27,7 @@ header .out{color:var(--mute);font-size:12px}
 .meta{color:var(--mute);margin:18px 0 6px}
 .meta b{color:var(--ink);font-weight:600}
 .note{color:var(--mute);font-size:12.5px;max-width:980px;margin:0 0 6px}
+.sep{border-top:1px solid var(--ink);margin:64px 0 0}h2.big{font-size:15px;letter-spacing:0;text-transform:none;color:var(--ink);margin:18px 0 8px}
 h2{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:40px 0 14px}
 .grid{display:grid;gap:4px 4px;align-items:start;overflow-x:auto}
 .lab{font-size:12px;padding:6px 12px 0 0;position:sticky;left:0;background:var(--bg)}
@@ -69,7 +70,7 @@ dt{font-weight:600}dd{margin:0;color:var(--mute)}
 <div class="busy" id="busy"></div>
 <script>
 "use strict";
-const SALT = "E/4n3dwUL8i8eGZqMrAndw==", ITER = 600000, MANIFEST = "bf35690f7d45e5cb4d1a7838";
+const SALT = "XT5HgPsLYbSEZksBpKYLcg==", ITER = 600000, MANIFEST = "1619dfb833eb142931bfcde7";
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const $ = s => document.querySelector(s);
 let KEY = null, M = null; const URLS = new Map(), PENDING = new Map();
@@ -103,7 +104,7 @@ function fileUrl(name) {                                // a decrypted file as a
   return PENDING.get(name);
 }
 const lazy = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; lazy.unobserve(e.target); fileUrl(e.target.dataset.f).then(u => e.target.src = u); }), { rootMargin: "600px" });
-const COL = { mint: "#2fb48c", violet: "#7b6fe0", amber: "#e09a1a", sky: "#3a8fe0", rose: "#e0527f" };
+const COL = { mint: "#2fb48c", violet: "#7b6fe0", amber: "#e09a1a", sky: "#3a8fe0", rose: "#e0527f", teal: "#14a5aa", coral: "#eb6428", plum: "#af50d7" };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const img = (f, cls, cap) => `<img class="${cls}" data-f="${esc(f)}" data-cap="${esc(cap)}" alt="">`;
 
@@ -116,23 +117,36 @@ function render() {
       `<div class="lab"><b><span class="dot" style="background:${COL[r.colour]}"></span>${esc(r.title)}</b><span>${esc(r.note)}</span></div>` +
       c.map(i => r.tiles[i] ? img(r.tiles[i], "tile", `${r.title} · ${T.frames[i]}`) : `<div class="none">не участвует</div>`).join("") +
       (c.length < per ? "<div></div>".repeat(per - c.length) : "")).join("") + `</div>`;
+  const X = T.exp && T.exp.rows.length ? T.exp : null, ALL = T.rows.concat(X ? X.rows : []);
+  const card = r => `<div class="card">${img(r.head, "", r.title)}<div class="t"><span class="dot" style="background:${COL[r.colour]}"></span>${esc(r.title)}</div>
+      <div class="s">фокусное ${esc(r.focal)} px · ${esc(r.time)} с${r.time_note ? " (" + esc(r.time_note) + ")" : ""}</div>
+      <div class="act"><button data-3d="${esc(r.key)}">3D</button><button data-obj="${esc(r.key)}">OBJ</button></div></div>`;
+  const pairCards = ps => `<div class="cards">${ps.map(p => `<div class="card">${img(p.img, "", p.label)}<div class="t">${esc(p.label)}</div><div class="s">медиана ${p.median} мм · p95 ${p.p95}</div></div>`).join("")}</div><div class="scale"><span>0</span><i></i><span>6 мм и больше</span></div>`;
+  const pairTable = ps => `<table><tr><th>пара</th><th>медиана, мм</th><th>p95</th><th>макс</th></tr>${ps.map(p => `<tr><td>${esc(p.label)}</td><td class="n">${p.median}</td><td class="n">${p.p95}</td><td class="n">${p.max}</td></tr>`).join("")}</table>`;
+  const line = (r, tiles, title, note, c) => `<div class="lab"><b><span class="dot" style="background:${COL[r.colour]}"></span>${esc(title)}</b><span>${esc(note)}</span></div>` +
+      c.map(i => tiles[i] ? img(tiles[i], "tile", `${title} · ${T.frames[i]}`) : `<div class="none">не участвует</div>`).join("") + (c.length < per ? "<div></div>".repeat(per - c.length) : "");
+  const xgrid = c => `<div class="grid" style="grid-template-columns:170px repeat(${per},minmax(110px,1fr))">` + X.rows.map(r => { const b = T.rows.find(q => q.key === r.base);
+      return (b ? line(b, b.tiles, b.title, "для сравнения, из основного блока", c) : "") + line(r, r.tiles, r.title, r.note, c) + line(r, r.points, r.title.slice(0, 2) + " · точки в солвере", "белые — поток, цветные — добавленные dense-точки", c); }).join("") + `</div>`;
+  const xblock = !X ? "" : `<div class="sep"></div><h2 class="big">Эксперимент: dense-точки в пробелах потока</h2><p class="note">${esc(S.exp_method)}</p>
+  <h2>Сетка и точки на фото</h2>${chunks.map(xgrid).join('<div style="height:14px"></div>')}
+  <h2>Головы</h2><div class="cards">${X.rows.map(r => { const b = T.rows.find(q => q.key === r.base); return (b ? card(b) : "") + card(r); }).join("")}</div>
+  <h2>Различия формы на лице</h2>${pairCards(X.pairs)}
+  <div class="tables"><table><tr><th>вариант</th><th>фокусное, px</th><th>время, с</th><th>точек потока / добавлено dense на кадр</th></tr>${X.rows.map(r => `<tr><td><span class="dot" style="background:${COL[r.colour]}"></span>${esc(r.title)}</td><td class="n">${esc(r.focal)}</td><td class="n">${esc(r.time)}</td><td class="n">${esc(r.counts)}</td></tr>`).join("")}</table>${pairTable(X.pairs)}</div>
+  <h2>Варианты эксперимента</h2><dl>${S.exp_intro.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>`;
   $("#app").innerHTML = `
   <header><h1>${esc(S.title)}</h1><nav>${S.tests.map(t => `<button data-t="${esc(t.name)}" class="${t === T ? "on" : ""}">${esc(t.name)}</button>`).join("")}</nav><button class="out">выйти</button></header>
   <p class="meta"><b>${T.photos} фото</b> · ${T.size[0]} × ${T.size[1]} · ${esc(T.exif)}</p>${T.notes.map(x => `<p class="note">${esc(x)}</p>`).join("")}
   <h2>Сетка на фото</h2>${chunks.map(grid).join('<div style="height:14px"></div>')}
-  <h2>Головы</h2><div class="cards">${T.rows.map(r => `<div class="card">${img(r.head, "", r.title)}<div class="t"><span class="dot" style="background:${COL[r.colour]}"></span>${esc(r.title)}</div>
-      <div class="s">фокусное ${esc(r.focal)} px · ${esc(r.time)} с${r.time_note ? " (" + esc(r.time_note) + ")" : ""}</div>
-      <div class="act"><button data-3d="${esc(r.key)}">3D</button><button data-obj="${esc(r.key)}">OBJ</button></div></div>`).join("")}</div>
-  <h2>Различия формы на лице</h2><div class="cards">${T.pairs.map(p => `<div class="card">${img(p.img, "", p.label)}<div class="t">${esc(p.label)}</div><div class="s">медиана ${p.median} мм · p95 ${p.p95}</div></div>`).join("")}</div>
-  <div class="scale"><span>0</span><i></i><span>6 мм и больше</span></div>
+  <h2>Головы</h2><div class="cards">${T.rows.map(card).join("")}</div>
+  <h2>Различия формы на лице</h2>${pairCards(T.pairs)}
   <div class="tables"><table><tr><th>вариант</th><th>фокусное, px</th><th>время, с</th></tr>${T.rows.map(r => `<tr><td><span class="dot" style="background:${COL[r.colour]}"></span>${esc(r.title)}</td><td class="n">${esc(r.focal)}</td><td class="n">${esc(r.time)}</td></tr>`).join("")}</table>
-  <table><tr><th>пара</th><th>медиана, мм</th><th>p95</th><th>макс</th></tr>${T.pairs.map(p => `<tr><td>${esc(p.label)}</td><td class="n">${p.median}</td><td class="n">${p.p95}</td><td class="n">${p.max}</td></tr>`).join("")}</table></div>
-  <h2>Варианты</h2><dl>${S.intro.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl><p class="note" style="margin-top:14px">${esc(S.method)}</p>`;
+  ${pairTable(T.pairs)}</div>
+  <h2>Варианты</h2><dl>${S.intro.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl><p class="note" style="margin-top:14px">${esc(S.method)}</p>${xblock}`;
   document.querySelectorAll("[data-f]").forEach(e => lazy.observe(e));
   document.querySelectorAll("nav button").forEach(b => b.onclick = () => { location.hash = encodeURIComponent(b.dataset.t); });
   document.querySelector(".out").onclick = () => { sessionStorage.removeItem("k:" + SALT); location.hash = ""; location.reload(); };
-  document.querySelectorAll("[data-3d]").forEach(b => b.onclick = () => viewer(T, T.rows.find(r => r.key === b.dataset["3d"])));
-  document.querySelectorAll("[data-obj]").forEach(b => b.onclick = () => objDownload(T, T.rows.find(r => r.key === b.dataset.obj)));
+  document.querySelectorAll("[data-3d]").forEach(b => b.onclick = () => viewer(T, ALL.find(r => r.key === b.dataset["3d"])));
+  document.querySelectorAll("[data-obj]").forEach(b => b.onclick = () => objDownload(T, ALL.find(r => r.key === b.dataset.obj)));
 }
 addEventListener("hashchange", () => M && (render(), scrollTo(0, 0)));
 document.addEventListener("click", e => { const t = e.target; if (t.tagName === "IMG" && t.dataset.f && t.src) { $("#lb img").src = t.src; $("#lb .cap").textContent = t.dataset.cap; $("#lb").style.display = "grid"; } });
