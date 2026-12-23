@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>23-12-2026-01</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#14161b;color:#d8dbe2;font:15px -apple-system,"Segoe UI",sans-serif}
+form{display:none;gap:8px}input,button{font:inherit;padding:8px 12px;border-radius:6px;border:1px solid #3a3f4c;background:#262a33;color:#e6e8ee}input{width:300px}#m{position:fixed;bottom:24px;color:#8a90a0}</style></head><body>
+<form id="f"><input id="p" type="password" placeholder="password" autocomplete="current-password" autofocus><button>Open</button></form><div id="m"></div>
+<script>
+const C = {"salt":"lqlyNyd8tYMs3Kn/TUzKQw==","iter":600000,"exp":"23-12-2026-01"}, $ = i => document.getElementById(i), te = new TextEncoder();
+const db = () => new Promise((ok, no) => { const r = indexedDB.open("experiment-site", 1); r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const store = async (mode, f) => { const d = await db(); return new Promise((ok, no) => { const r = f(d.transaction("k", mode).objectStore("k")); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
+async function derive(password) {
+  const base = await crypto.subtle.importKey("raw", te.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: Uint8Array.from(atob(C.salt), c => c.charCodeAt(0)), iterations: C.iter }, base, 512));
+  return { salt: C.salt, enc: await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["decrypt"]), mac: await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]) };
+}
+async function opens(k) {              // does the key open this experiment's first page?
+  const rel = C.exp + "/index.html", h = new Uint8Array(await crypto.subtle.sign("HMAC", k.mac, te.encode(rel))).slice(0, 20);
+  const r = await fetch("d/" + [...h].map(b => b.toString(16).padStart(2, "0")).join("")); if (!r.ok) return false;
+  const b = new Uint8Array(await r.arrayBuffer()); try { await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: te.encode(rel) }, k.enc, b.slice(12)); return true; } catch (e) { return false; }
+}
+async function enter() {
+  $("m").textContent = "…"; await navigator.serviceWorker.register("sw.js", { scope: "./" }); await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller) await new Promise(ok => { navigator.serviceWorker.addEventListener("controllerchange", ok, { once: true }); setTimeout(ok, 2500); });
+  location.replace("v/index.html" + location.hash);
+}
+$("f").onsubmit = async e => { e.preventDefault(); $("m").textContent = "…"; const k = await derive($("p").value.trim()); if (!(await opens(k))) { $("m").textContent = "wrong password"; return; } await store("readwrite", s => s.put(k, "keys")); enter(); };
+(async () => {
+  if (!("serviceWorker" in navigator) || !crypto.subtle) { $("m").textContent = "this browser cannot open the page (needs https and service workers)"; return; }
+  const k = await store("readonly", s => s.get("keys")).catch(() => null); if (k && k.salt === C.salt && await opens(k)) return enter(); $("f").style.display = "flex";
+})();
+</script></body></html>
