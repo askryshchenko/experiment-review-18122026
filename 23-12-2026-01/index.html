@@ -14,7 +14,7 @@ async function derive(password) {
 }
 async function opens(k) {              // does the key open this experiment's first page?
   const rel = C.exp + "/index.html", h = new Uint8Array(await crypto.subtle.sign("HMAC", k.mac, te.encode(rel))).slice(0, 20);
-  const r = await fetch("d/" + [...h].map(b => b.toString(16).padStart(2, "0")).join("")); if (!r.ok) return false;
+  const r = await fetch("d/" + [...h].map(b => b.toString(16).padStart(2, "0")).join(""), { cache: "no-cache" }); if (!r.ok) return false;
   const b = new Uint8Array(await r.arrayBuffer()); try { await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: te.encode(rel) }, k.enc, b.slice(12)); return true; } catch (e) { return false; }
 }
 async function enter() {
