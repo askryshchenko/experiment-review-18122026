@@ -8,7 +8,7 @@ const load = () => new Promise(ok => { const r = indexedDB.open("experiment-site
 async function serve(rel) {
   const scope = self.registration.scope; keys = keys || await load(); if (!keys) return Response.redirect(scope, 302);
   const name = EXP + "/" + rel, h = new Uint8Array(await crypto.subtle.sign("HMAC", keys.mac, te.encode(name))).slice(0, 20);
-  const r = await fetch(scope + "d/" + [...h].map(b => b.toString(16).padStart(2, "0")).join(""), { cache: "no-cache" }); a republished file keeps its name: always revalidate, never a stale copy if (!r.ok) return new Response("not found", { status: 404 });
+  const r = await fetch(scope + "d/" + [...h].map(b => b.toString(16).padStart(2, "0")).join(""), { cache: "no-cache" }); /* a republished file keeps its name: always revalidate, never a stale copy */ if (!r.ok) return new Response("not found", { status: 404 });
   const b = new Uint8Array(await r.arrayBuffer()); let plain;
   try { plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: te.encode(name) }, keys.enc, b.slice(12))); } catch (e) { keys = null; return Response.redirect(scope, 302); }
   const headers = { "Content-Type": TYPES[rel.split(".").pop().toLowerCase()] || "application/octet-stream", "Cache-Control": "no-store" }, body = plain.subarray(1);
